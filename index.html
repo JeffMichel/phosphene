@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phosphène — Studio lumière & mouvement</title>
+<meta name="description" content="Phosphène est un studio de design qui explore la lumière, le mouvement et la perception à travers des interfaces vivantes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:        #0a0a0f;
+    --bg-alt:    #101018;
+    --bg-card:   #131320;
+    --text:      #f2f0ea;
+    --text-dim:  #8b8a9a;
+    --line:      #232331;
+    --violet:    #7b61ff;
+    --cyan:      #4deeea;
+    --ember:     #ff6b4a;
+    --ease:      cubic-bezier(.16,1,.3,1);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    overflow-x:hidden;
+    cursor:none;
+  }
+  ::selection{background:var(--violet);color:#fff;}
+  a{color:inherit;text-decoration:none;}
+  img,canvas{display:block;max-width:100%;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;letter-spacing:-0.02em;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* ---------- grain overlay ---------- */
+  .grain{
+    position:fixed;inset:0;z-index:60;pointer-events:none;
+    opacity:.035;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- custom cursor ---------- */
+  .cursor{
+    position:fixed;top:0;left:0;width:10px;height:10px;border-radius:50%;
+    background:var(--cyan);pointer-events:none;z-index:100;
+    transform:translate(-50%,-50%);transition:width .25s var(--ease),height .25s var(--ease),background .25s var(--ease),opacity .25s;
+    mix-blend-mode:difference;
+  }
+  .cursor.ring{width:44px;height:44px;background:transparent;border:1px solid var(--cyan);}
+  @media (hover:none){ .cursor{display:none;} body{cursor:auto;} }
+
+  /* ---------- layout helpers ---------- */
+  section{position:relative;padding:min(14vw,140px) 6vw;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--text-dim);display:flex;align-items:center;gap:.6em;
+    margin-bottom:1.4em;
+  }
+  .eyebrow::before{content:'';width:22px;height:1px;background:var(--ember);}
+
+  /* ---------- nav ---------- */
+  .topnav{
+    position:fixed;top:0;left:0;right:0;z-index:50;
+    display:flex;justify-content:space-between;align-items:center;
+    padding:1.6em 6vw;mix-blend-mode:difference;
+  }
+  .topnav .logo{font-family:'Space Grotesk';font-weight:700;font-size:1.05rem;letter-spacing:.02em;}
+  .topnav .logo span{color:var(--cyan);}
+  .topnav nav{display:flex;gap:2.4em;}
+  .topnav nav a{
+    font-size:.82rem;font-family:'IBM Plex Mono';letter-spacing:.04em;color:var(--text);
+    position:relative;padding-bottom:2px;
+  }
+  .topnav nav a::after{
+    content:'';position:absolute;left:0;bottom:0;width:0;height:1px;background:var(--text);
+    transition:width .35s var(--ease);
+  }
+  .topnav nav a:hover::after{width:100%;}
+  @media(max-width:640px){ .topnav nav{gap:1.2em;} .topnav nav a{font-size:.7rem;} }
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative;height:100svh;min-height:560px;
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+    padding:0 6vw;overflow:hidden;
+  }
+  #hero-canvas{position:absolute;inset:0;z-index:0;}
+  .hero-inner{position:relative;z-index:2;pointer-events:none;}
+  .hero-title{
+    font-size:clamp(3.2rem,11vw,9rem);line-height:.86;font-weight:600;
+    display:flex;flex-wrap:wrap;
+  }
+  .hero-title .ch{display:inline-block;animation:riseIn .9s var(--ease) both;}
+  @keyframes riseIn{from{transform:translateY(110%);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .hero-tag{
+    margin-top:1.6rem;max-width:34ch;font-size:1.02rem;color:var(--text-dim);
+    opacity:0;animation:fadeUp 1s var(--ease) .7s forwards;
+  }
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+  .scroll-cue{
+    position:absolute;bottom:2.6rem;left:6vw;z-index:2;
+    display:flex;align-items:center;gap:.8em;color:var(--text-dim);
+    font-family:'IBM Plex Mono';font-size:.72rem;letter-spacing:.12em;
+    opacity:0;animation:fadeUp 1s var(--ease) 1.1s forwards;
+  }
+  .scroll-cue .bar{width:1px;height:34px;background:linear-gradient(var(--cyan),transparent);
+    animation:scrollBar 1.8s ease-in-out infinite;}
+  @keyframes scrollBar{0%{transform:scaleY(0);transform-origin:top;}50%{transform:scaleY(1);transform-origin:top;}
+    50.001%{transform-origin:bottom;}100%{transform:scaleY(0);transform-origin:bottom;}}
+
+  /* ---------- manifesto ---------- */
+  .manifesto{background:var(--bg-alt);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .big-line{
+    font-family:'Space Grotesk';font-weight:400;font-size:clamp(1.6rem,4.2vw,3.1rem);
+    line-height:1.28;max-width:20ch;
+  }
+  .big-line em{
+    font-style:normal;color:var(--text-dim);
+  }
+  .reveal-word{opacity:.16;transition:opacity .6s var(--ease);}
+  .reveal-word.on{opacity:1;}
+
+  /* ---------- work grid ---------- */
+  .work h2{font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:2.4rem;}
+  .work-grid{
+    display:grid;grid-template-columns:repeat(2,1fr);gap:1px;
+    background:var(--line);border:1px solid var(--line);
+  }
+  @media(max-width:760px){ .work-grid{grid-template-columns:1fr;} }
+  .card{
+    background:var(--bg-card);padding:2.2rem;position:relative;overflow:hidden;
+    display:flex;flex-direction:column;justify-content:space-between;min-height:340px;
+    transition:transform .1s linear;
+    opacity:0;transform:translateY(24px);transition:opacity .7s var(--ease),transform .7s var(--ease);
+  }
+  .card.on{opacity:1;transform:translateY(0);}
+  .card canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.55;transition:opacity .4s var(--ease);}
+  .card:hover canvas{opacity:.95;}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;position:relative;z-index:1;}
+  .card-index{font-family:'IBM Plex Mono';font-size:.75rem;color:var(--text-dim);}
+  .card-tags{display:flex;gap:.5em;flex-wrap:wrap;justify-content:flex-end;max-width:50%;}
+  .card-tags span{font-family:'IBM Plex Mono';font-size:.62rem;letter-spacing:.06em;color:var(--text-dim);
+    border:1px solid var(--line);padding:.25em .6em;border-radius:20px;background:rgba(10,10,15,.5);}
+  .card h3{position:relative;z-index:1;font-size:1.5rem;margin-top:1.6rem;}
+  .card p{position:relative;z-index:1;color:var(--text-dim);font-size:.88rem;margin-top:.5rem;max-width:34ch;}
+
+  /* ---------- capabilities ---------- */
+  .capabilities{background:var(--bg-alt);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .cap-head{display:flex;justify-content:space-between;align-items:flex-end;gap:2rem;flex-wrap:wrap;margin-bottom:2.6rem;}
+  .cap-head h2{font-size:clamp(1.8rem,4vw,2.6rem);max-width:16ch;}
+  .stat-row{display:flex;gap:2.6rem;flex-wrap:wrap;}
+  .stat{}
+  .stat .num{font-family:'Space Grotesk';font-size:2.1rem;font-weight:600;color:var(--cyan);}
+  .stat .label{font-family:'IBM Plex Mono';font-size:.68rem;color:var(--text-dim);letter-spacing:.06em;text-transform:uppercase;}
+
+  .acc-item{border-top:1px solid var(--line);}
+  .acc-item:last-child{border-bottom:1px solid var(--line);}
+  .acc-head{
+    display:flex;justify-content:space-between;align-items:center;gap:1.4rem;
+    padding:1.5rem 0;cursor:pointer;background:none;border:none;width:100%;color:var(--text);
+    font-family:'Space Grotesk';font-size:clamp(1.1rem,2.4vw,1.5rem);text-align:left;
+  }
+  .acc-head .n{font-family:'IBM Plex Mono';font-size:.78rem;color:var(--text-dim);margin-right:1em;}
+  .acc-head .plus{position:relative;width:18px;height:18px;flex:0 0 auto;}
+  .acc-head .plus::before,.acc-head .plus::after{
+    content:'';position:absolute;background:var(--text);top:50%;left:0;width:100%;height:1px;
+    transform:translateY(-50%);transition:transform .35s var(--ease),opacity .35s;
+  }
+  .acc-head .plus::after{transform:translateY(-50%) rotate(90deg);}
+  .acc-item.open .acc-head .plus::after{transform:translateY(-50%) rotate(0deg);opacity:0;}
+  .acc-body{max-height:0;overflow:hidden;transition:max-height .5s var(--ease);}
+  .acc-body p{color:var(--text-dim);padding-bottom:1.6rem;max-width:56ch;font-size:.95rem;line-height:1.6;}
+
+  /* ---------- process ---------- */
+  .process h2{font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:2.6rem;}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:1.4rem;}
+  @media(max-width:900px){ .steps{grid-template-columns:repeat(2,1fr);} }
+  @media(max-width:520px){ .steps{grid-template-columns:1fr;} }
+  .step{
+    border-top:1px solid var(--ember);padding-top:1.2rem;
+    opacity:0;transform:translateY(20px);transition:opacity .6s var(--ease),transform .6s var(--ease);
+  }
+  .step.on{opacity:1;transform:translateY(0);}
+  .step .n{font-family:'IBM Plex Mono';font-size:.72rem;color:var(--text-dim);}
+  .step h3{font-size:1.15rem;margin:.6rem 0 .5rem;}
+  .step p{font-size:.86rem;color:var(--text-dim);line-height:1.55;}
+
+  /* ---------- contact ---------- */
+  .contact{
+    background:var(--bg);text-align:center;padding-top:min(16vw,160px);padding-bottom:min(10vw,110px);
+  }
+  .magnetic-wrap{display:flex;justify-content:center;margin-bottom:2.4rem;}
+  .magnetic{
+    position:relative;display:inline-flex;align-items:center;gap:.8em;
+    padding:1.3em 2.6em;border:1px solid var(--text);border-radius:100px;
+    font-family:'Space Grotesk';font-size:clamp(1.1rem,2.6vw,1.6rem);
+    overflow:hidden;transition:border-color .3s;
+  }
+  .magnetic span{position:relative;z-index:2;transition:color .4s;}
+  .magnetic .fill{
+    position:absolute;inset:0;background:var(--cyan);border-radius:100px;
+    transform:translateY(101%);transition:transform .4s var(--ease);z-index:1;
+  }
+  .magnetic:hover .fill{transform:translateY(0);}
+  .magnetic:hover span{color:#0a0a0f;}
+  .contact p.sub{color:var(--text-dim);max-width:42ch;margin:0 auto;font-size:.95rem;}
+  footer{
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;
+    padding:2.4rem 6vw;border-top:1px solid var(--line);
+    font-family:'IBM Plex Mono';font-size:.72rem;color:var(--text-dim);letter-spacing:.04em;
+  }
+  footer a:hover{color:var(--text);}
+
+  .fx-focus:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001s !important;transition-duration:.001s !important;}
+    html{scroll-behavior:auto;}
+  }
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+<div class="cursor" id="cursor"></div>
+
+<header class="topnav">
+  <a href="#top" class="logo">PHOS<span>PHÈNE</span></a>
+  <nav>
+    <a href="#travaux" class="fx-focus">Travaux</a>
+    <a href="#studio" class="fx-focus">Studio</a>
+    <a href="#contact" class="fx-focus">Contact</a>
+  </nav>
+</header>
+
+<div id="top"></div>
+<header class="hero" id="hero">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-inner">
+    <h1 class="hero-title" id="heroTitle" aria-label="Phosphène"></h1>
+    <p class="hero-tag">Studio de design qui travaille la lumière, le mouvement et la perception — des interfaces qui laissent une trace après qu'on ait détourné les yeux.</p>
+  </div>
+  <div class="scroll-cue"><div class="bar"></div><span>défiler</span></div>
+</header>
+
+<section class="manifesto">
+  <div class="eyebrow">Manifeste</div>
+  <p class="big-line" id="bigLine">Un phosphène est <em>la lumière que l'on voit les yeux fermés.</em> Nous concevons des écrans qui fonctionnent de la même façon : une empreinte qui reste, longtemps après le premier regard.</p>
+</section>
+
+<section class="work" id="travaux">
+  <div class="eyebrow">Sélection 2023 — 2026</div>
+  <h2>Quatre études de lumière</h2>
+  <div class="work-grid" id="workGrid">
+    <article class="card" data-pattern="wave">
+      <canvas></canvas>
+      <div class="card-top">
+        <span class="card-index">01 / RÉFRACTION</span>
+        <div class="card-tags"><span>Identité</span><span>Motion</span></div>
+      </div>
+      <div>
+        <h3>Verrière — musée d'optique</h3>
+        <p>Signalétique cinétique pour un musée dédié aux illusions visuelles ; le logotype se déforme selon l'angle de lecture.</p>
+      </div>
+    </article>
+    <article class="card" data-pattern="grid">
+      <canvas></canvas>
+      <div class="card-top">
+        <span class="card-index">02 / LATTICE</span>
+        <div class="card-tags"><span>Produit</span><span>Data</span></div>
+      </div>
+      <div>
+        <h3>Méridien — tableau de bord climat</h3>
+        <p>Interface de suivi énergétique où chaque courbe est rejouée comme une partition lumineuse en temps réel.</p>
+      </div>
+    </article>
+    <article class="card" data-pattern="orbit">
+      <canvas></canvas>
+      <div class="card-top">
+        <span class="card-index">03 / ORBITE</span>
+        <div class="card-tags"><span>Événementiel</span><span>3D</span></div>
+      </div>
+      <div>
+        <h3>Sidéral — festival des arts numériques</h3>
+        <p>Site vitrine et billetterie pour un festival nocturne ; le curseur devient une source de lumière qui révèle la programmation.</p>
+      </div>
+    </article>
+    <article class="card" data-pattern="noise">
+      <canvas></canvas>
+      <div class="card-top">
+        <span class="card-index">04 / GRAIN</span>
+        <div class="card-tags"><span>Édition</span><span>Typo</span></div>
+      </div>
+      <div>
+        <h3>Basalte — revue de design critique</h3>
+        <p>Système éditorial pour une revue trimestrielle : une typographie granuleuse qui imite la photographie argentique.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="capabilities" id="studio">
+  <div class="eyebrow">Le studio</div>
+  <div class="cap-head">
+    <h2>Ce que nous manions, du brief au dernier pixel</h2>
+    <div class="stat-row">
+      <div class="stat"><div class="num" data-count="9">0</div><div class="label">Ans d'expérience</div></div>
+      <div class="stat"><div class="num" data-count="58">0</div><div class="label">Projets livrés</div></div>
+      <div class="stat"><div class="num" data-count="14">0</div><div class="label">Prix & mentions</div></div>
+    </div>
+  </div>
+
+  <div class="acc-list" id="accList">
+    <div class="acc-item open">
+      <button class="acc-head fx-focus"><span><span class="n">01</span>Direction artistique</span><span class="plus"></span></button>
+      <div class="acc-body"><p>Palette, typographie, ton — nous posons un système visuel cohérent avant d'ouvrir un seul fichier de code, pour que chaque décision technique serve une intention claire.</p></div>
+    </div>
+    <div class="acc-item">
+      <button class="acc-head fx-focus"><span><span class="n">02</span>Motion & micro-interactions</span><span class="plus"></span></button>
+      <div class="acc-body"><p>Transitions de page, curseurs personnalisés, effets magnétiques : le mouvement n'est jamais décoratif, il explique la hiérarchie et la logique de l'interface.</p></div>
+    </div>
+    <div class="acc-item">
+      <button class="acc-head fx-focus"><span><span class="n">03</span>Systèmes génératifs</span><span class="plus"></span></button>
+      <div class="acc-body"><p>Particules, bruit de Perlin, motifs procéduraux — nous écrivons des visuels qui se recalculent à chaque chargement plutôt que d'empiler des images statiques.</p></div>
+    </div>
+    <div class="acc-item">
+      <button class="acc-head fx-focus"><span><span class="n">04</span>Ingénierie front-end</span><span class="plus"></span></button>
+      <div class="acc-body"><p>HTML sémantique, CSS sans dépendance et JavaScript vanilla optimisé : des sites rapides, accessibles et faciles à maintenir, sans surcharge de framework inutile.</p></div>
+    </div>
+    <div class="acc-item">
+      <button class="acc-head fx-focus"><span><span class="n">05</span>Accessibilité & performance</span><span class="plus"></span></button>
+      <div class="acc-body"><p>Contrastes vérifiés, focus clavier visible, animation réduite respectée : la beauté d'une interface ne vaut rien si une partie du public ne peut pas l'utiliser.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="process">
+  <div class="eyebrow">Méthode</div>
+  <h2>Quatre temps, une seule trajectoire</h2>
+  <div class="steps" id="steps">
+    <div class="step"><div class="n">Semaine 1</div><h3>Écoute</h3><p>Entretiens, audit de l'existant, cadrage du problème réel avant toute proposition visuelle.</p></div>
+    <div class="step"><div class="n">Semaine 2–3</div><h3>Direction</h3><p>Trois pistes de token system, confrontées au brief jusqu'à ce qu'une seule tienne debout.</p></div>
+    <div class="step"><div class="n">Semaine 4–7</div><h3>Construction</h3><p>Prototypage dans le navigateur directement — ce que vous voyez à l'écran est déjà du code de production.</p></div>
+    <div class="step"><div class="n">Semaine 8</div><h3>Livraison</h3><p>Tests de charge, revue d'accessibilité, transfert de la documentation complète à votre équipe.</p></div>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <div class="eyebrow" style="justify-content:center;">Prochaine étape</div>
+  <div class="magnetic-wrap">
+    <a class="magnetic fx-focus" href="mailto:studio@phosphene.example" id="magneticBtn">
+      <div class="fill"></div>
+      <span>Démarrer un projet →</span>
+    </a>
+  </div>
+  <p class="sub">Un brief, trois références, un délai — nous répondons sous 48 heures avec une première direction.</p>
+</section>
+
+<footer>
+  <span>© 2026 Phosphène Studio — tous droits réservés</span>
+  <span>Paris · à distance</span>
+  <a href="mailto:studio@phosphene.example">studio@phosphene.example</a>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------------- custom cursor ---------------- */
+  var cursor = document.getElementById('cursor');
+  var cx = window.innerWidth/2, cy = window.innerHeight/2, lx = cx, ly = cy;
+  if(!('ontouchstart' in window)){
+    window.addEventListener('mousemove', function(e){ cx = e.clientX; cy = e.clientY; });
+    (function loop(){
+      lx += (cx-lx)*0.2; ly += (cy-ly)*0.2;
+      cursor.style.transform = 'translate('+lx+'px,'+ly+'px) translate(-50%,-50%)';
+      requestAnimationFrame(loop);
+    })();
+    document.querySelectorAll('a, button, .card').forEach(function(el){
+      el.addEventListener('mouseenter', function(){ cursor.classList.add('ring'); });
+      el.addEventListener('mouseleave', function(){ cursor.classList.remove('ring'); });
+    });
+  } else {
+    cursor.style.display = 'none';
+  }
+
+  /* ---------------- hero title letters ---------------- */
+  var titleEl = document.getElementById('heroTitle');
+  var word = "PHOSPHÈNE";
+  word.split('').forEach(function(ch, i){
+    var span = document.createElement('span');
+    span.className = 'ch';
+    span.style.animationDelay = (i*0.045)+'s';
+    span.textContent = ch === ' ' ? '\u00A0' : ch;
+    titleEl.appendChild(span);
+  });
+
+  /* ---------------- hero particle canvas ---------------- */
+  var heroCanvas = document.getElementById('hero-canvas');
+  var hctx = heroCanvas.getContext('2d');
+  var heroSection = document.getElementById('hero');
+  var particles = [];
+  var mouse = {x:-9999, y:-9999};
+  var W, H;
+
+  function resizeHero(){
+    W = heroCanvas.width = heroSection.clientWidth * devicePixelRatio;
+    H = heroCanvas.height = heroSection.clientHeight * devicePixelRatio;
+    heroCanvas.style.width = heroSection.clientWidth+'px';
+    heroCanvas.style.height = heroSection.clientHeight+'px';
+    initParticles();
+  }
+
+  function initParticles(){
+    var count = Math.min(110, Math.floor((W*H)/45000));
+    particles = [];
+    var colors = ['#7b61ff','#4deeea','#ff6b4a'];
+    for(var i=0;i<count;i++){
+      particles.push({
+        x: Math.random()*W,
+        y: Math.random()*H,
+        r: (Math.random()*1.6+0.6)*devicePixelRatio,
+        vx: (Math.random()-0.5)*0.25,
+        vy: (Math.random()-0.5)*0.25,
+        c: colors[i % colors.length],
+        a: Math.random()*0.5+0.25
+      });
+    }
+  }
+
+  var bursts = [];
+  heroSection.addEventListener('click', function(e){
+    var rect = heroSection.getBoundingClientRect();
+    bursts.push({ x:(e.clientX-rect.left)*devicePixelRatio, y:(e.clientY-rect.top)*devicePixelRatio, r:0, max: 260*devicePixelRatio });
+  });
+  heroSection.addEventListener('mousemove', function(e){
+    var rect = heroSection.getBoundingClientRect();
+    mouse.x = (e.clientX-rect.left)*devicePixelRatio;
+    mouse.y = (e.clientY-rect.top)*devicePixelRatio;
+  });
+  heroSection.addEventListener('mouseleave', function(){ mouse.x=-9999; mouse.y=-9999; });
+
+  function drawHero(){
+    hctx.clearRect(0,0,W,H);
+    // connecting lines
+    for(var i=0;i<particles.length;i++){
+      var p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      if(p.x<0||p.x>W) p.vx*=-1;
+      if(p.y<0||p.y>H) p.vy*=-1;
+
+      var dx = mouse.x-p.x, dy = mouse.y-p.y;
+      var dist = Math.sqrt(dx*dx+dy*dy);
+      if(dist < 160*devicePixelRatio){
+        var f = (1-dist/(160*devicePixelRatio))*0.6;
+        p.x -= dx*f*0.02; p.y -= dy*f*0.02;
+      }
+
+      hctx.beginPath();
+      hctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      hctx.fillStyle = p.c;
+      hctx.globalAlpha = p.a;
+      hctx.fill();
+      hctx.globalAlpha = 1;
+    }
+    hctx.strokeStyle = 'rgba(139,138,154,0.18)';
+    hctx.lineWidth = 1;
+    for(var a=0;a<particles.length;a++){
+      for(var b=a+1;b<particles.length;b++){
+        var dx2 = particles[a].x-particles[b].x, dy2 = particles[a].y-particles[b].y;
+        var d2 = dx2*dx2+dy2*dy2;
+        if(d2 < (140*devicePixelRatio)*(140*devicePixelRatio)){
+          hctx.beginPath();
+          hctx.moveTo(particles[a].x, particles[a].y);
+          hctx.lineTo(particles[b].x, particles[b].y);
+          hctx.stroke();
+        }
+      }
+    }
+    // bursts
+    for(var k=bursts.length-1;k>=0;k--){
+      var burst = bursts[k];
+      burst.r += 8*devicePixelRatio;
+      hctx.beginPath();
+      hctx.arc(burst.x, burst.y, burst.r, 0, Math.PI*2);
+      hctx.strokeStyle = 'rgba(77,238,234,'+(1-burst.r/burst.max)+')';
+      hctx.lineWidth = 2;
+      hctx.stroke();
+      if(burst.r > burst.max) bursts.splice(k,1);
+    }
+    if(!reduceMotion) requestAnimationFrame(drawHero);
+  }
+  window.addEventListener('resize', resizeHero);
+  resizeHero();
+  drawHero();
+  if(reduceMotion){ hctx.clearRect(0,0,W,H); }
+
+  /* ---------------- generative card canvases ---------------- */
+  function drawCardPattern(canvas, type){
+    var ctx = canvas.getContext('2d');
+    function size(){
+      canvas.width = canvas.clientWidth*devicePixelRatio;
+      canvas.height = canvas.clientHeight*devicePixelRatio;
+    }
+    size();
+    window.addEventListener('resize', size);
+    var t = 0;
+    function render(){
+      var w = canvas.width, h = canvas.height;
+      ctx.clearRect(0,0,w,h);
+      ctx.lineWidth = 1*devicePixelRatio;
+      if(type === 'wave'){
+        ctx.strokeStyle = 'rgba(123,97,255,0.55)';
+        for(var i=0;i<10;i++){
+          ctx.beginPath();
+          for(var x=0;x<=w;x+=8){
+            var y = h/2 + Math.sin(x*0.02 + t*0.02 + i*0.5)* (h*0.08) + i*(h/16) - h/4;
+            x===0? ctx.moveTo(x,y): ctx.lineTo(x,y);
+          }
+          ctx.stroke();
+        }
+      } else if(type === 'grid'){
+        ctx.strokeStyle = 'rgba(77,238,234,0.4)';
+        var gap = 26*devicePixelRatio;
+        for(var gx=0; gx<w; gx+=gap){
+          for(var gy=0; gy<h; gy+=gap){
+            var amp = Math.sin(gx*0.05+t*0.03)*Math.cos(gy*0.05+t*0.03);
+            var rad = Math.abs(amp)*8*devicePixelRatio + 1;
+            ctx.beginPath();
+            ctx.arc(gx,gy,rad,0,Math.PI*2);
+            ctx.stroke();
+          }
+        }
+      } else if(type === 'orbit'){
+        ctx.strokeStyle = 'rgba(255,107,74,0.5)';
+        var cx0 = w/2, cy0 = h/2;
+        for(var o=1;o<=4;o++){
+          ctx.beginPath();
+          ctx.ellipse(cx0,cy0, o*w*0.11, o*h*0.09, t*0.005*o, 0, Math.PI*2);
+          ctx.stroke();
+        }
+        var angle = t*0.02;
+        var px = cx0 + Math.cos(angle)*w*0.33;
+        var py = cy0 + Math.sin(angle)*h*0.28;
+        ctx.beginPath();
+        ctx.arc(px,py,4*devicePixelRatio,0,Math.PI*2);
+        ctx.fillStyle = '#ff6b4a';
+        ctx.fill();
+      } else if(type === 'noise'){
+        var cell = 10*devicePixelRatio;
+        for(var nx=0; nx<w; nx+=cell){
+          for(var ny=0; ny<h; ny+=cell){
+            var v = Math.sin(nx*0.04+t*0.01)+Math.cos(ny*0.04+t*0.015);
+            if(v > 0.6){
+              ctx.fillStyle = 'rgba(242,240,234,'+(Math.min(v,1)*0.35)+')';
+              ctx.fillRect(nx,ny,cell*0.7,cell*0.7);
+            }
+          }
+        }
+      }
+      t++;
+      if(!reduceMotion) requestAnimationFrame(render);
+    }
+    render();
+  }
+  document.querySelectorAll('.card').forEach(function(card){
+    drawCardPattern(card.querySelector('canvas'), card.dataset.pattern);
+  });
+
+  /* ---------------- scroll reveal ---------------- */
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){
+        entry.target.classList.add('on');
+        io.unobserve(entry.target);
+      }
+    });
+  }, {threshold:0.2});
+  document.querySelectorAll('.card, .step').forEach(function(el){ io.observe(el); });
+
+  /* manifesto word-by-word reveal */
+  var bigLine = document.getElementById('bigLine');
+  var text = bigLine.innerHTML;
+  bigLine.innerHTML = text.split(/(<em>|<\/em>|\s+)/).filter(Boolean).map(function(part){
+    if(part === '<em>' || part === '</em>' || /^\s+$/.test(part)) return part;
+    return '<span class="reveal-word">'+part+'</span>';
+  }).join(' ');
+  var words = bigLine.querySelectorAll('.reveal-word');
+  var wIo = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){
+        Array.prototype.forEach.call(words, function(w, i){
+          setTimeout(function(){ w.classList.add('on'); }, i*35);
+        });
+        wIo.disconnect();
+      }
+    });
+  }, {threshold:0.4});
+  wIo.observe(bigLine);
+
+  /* ---------------- accordion ---------------- */
+  document.querySelectorAll('.acc-item').forEach(function(item){
+    var head = item.querySelector('.acc-head');
+    var body = item.querySelector('.acc-body');
+    function setState(open){
+      if(open){
+        item.classList.add('open');
+        body.style.maxHeight = body.scrollHeight+'px';
+      } else {
+        item.classList.remove('open');
+        body.style.maxHeight = 0;
+      }
+    }
+    setState(item.classList.contains('open'));
+    head.addEventListener('click', function(){
+      var isOpen = item.classList.contains('open');
+      document.querySelectorAll('.acc-item').forEach(function(i){ setState.call(null,false); i.classList.remove('open'); i.querySelector('.acc-body').style.maxHeight=0; });
+      setState(!isOpen);
+    });
+  });
+  window.addEventListener('load', function(){
+    document.querySelectorAll('.acc-item.open .acc-body').forEach(function(b){ b.style.maxHeight = b.scrollHeight+'px'; });
+  });
+
+  /* ---------------- animated counters ---------------- */
+  var counters = document.querySelectorAll('[data-count]');
+  var cIo = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){
+        var el = entry.target;
+        var target = parseInt(el.dataset.count,10);
+        var start = 0;
+        var duration = 1200;
+        var t0 = performance.now();
+        function step(now){
+          var p = Math.min((now-t0)/duration, 1);
+          el.textContent = Math.floor(p*(target-start)+start);
+          if(p<1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+        cIo.unobserve(el);
+      }
+    });
+  }, {threshold:0.6});
+  counters.forEach(function(c){ cIo.observe(c); });
+
+  /* ---------------- card tilt ---------------- */
+  document.querySelectorAll('.card').forEach(function(card){
+    card.addEventListener('mousemove', function(e){
+      if(reduceMotion) return;
+      var rect = card.getBoundingClientRect();
+      var px = (e.clientX-rect.left)/rect.width - 0.5;
+      var py = (e.clientY-rect.top)/rect.height - 0.5;
+      card.style.transform = 'perspective(700px) rotateX('+(-py*5)+'deg) rotateY('+(px*5)+'deg) translateY(0)';
+    });
+    card.addEventListener('mouseleave', function(){
+      card.style.transform = '';
+    });
+  });
+
+  /* ---------------- magnetic button ---------------- */
+  var btn = document.getElementById('magneticBtn');
+  btn.addEventListener('mousemove', function(e){
+    if(reduceMotion) return;
+    var rect = btn.getBoundingClientRect();
+    var mx = e.clientX-rect.left-rect.width/2;
+    var my = e.clientY-rect.top-rect.height/2;
+    btn.style.transform = 'translate('+mx*0.25+'px,'+my*0.35+'px)';
+  });
+  btn.addEventListener('mouseleave', function(){ btn.style.transform=''; });
+
+  /* ---------------- smooth nav ---------------- */
+  document.querySelectorAll('.topnav a[href^="#"]').forEach(function(a){
+    a.addEventListener('click', function(e){
+      var id = a.getAttribute('href').slice(1);
+      var target = document.getElementById(id);
+      if(target){ e.preventDefault(); target.scrollIntoView({behavior: reduceMotion?'auto':'smooth'}); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
